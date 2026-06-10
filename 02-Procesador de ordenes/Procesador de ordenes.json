@@ -1,0 +1,1228 @@
+{
+  "name": "Procesador de ordenes",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "1dfce9f2-c3a1-483a-9b71-6024ff664a66",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -704,
+        1840
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appJiDrxfSISOyIXA",
+          "mode": "list",
+          "cachedResultName": "Untitled Base",
+          "cachedResultUrl": "https://airtable.com/appJiDrxfSISOyIXA"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblaBTR0gLVDf0vyo",
+          "mode": "list",
+          "cachedResultName": "Ordenes",
+          "cachedResultUrl": "https://airtable.com/appJiDrxfSISOyIXA/tblaBTR0gLVDf0vyo"
+        },
+        "filterByFormula": "AND(NOT({facturada}), NOT({rechazada}))",
+        "options": {}
+      },
+      "id": "59526dca-ea5a-4dc3-82a9-53ab403ec887",
+      "name": "Cargar órdenes pendientes",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        -480,
+        1840
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "405NaW4KxWj4jfqA",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst stockMap = {};\nconst result = [];\n\nfor (const item of items) {\n  const json = { ...item.json };\n  const itemId       = (json.producto       || [])[0];\n  const stockInicial = (json.producto_stock || [])[0] ?? 0;\n  const cantidad     = json.cantidad_pedida ?? 0;\n\n  if (stockMap[itemId] === undefined) {\n    stockMap[itemId] = stockInicial;\n  }\n\n  if (stockMap[itemId] >= cantidad) {\n    json.aprobada    = true;\n    stockMap[itemId] = stockMap[itemId] - cantidad;\n    json.stock_final = stockMap[itemId];\n  } else {\n    json.aprobada    = false;\n    json.stock_final = stockMap[itemId];\n  }\n  result.push({ json });\n}\nreturn result;"
+      },
+      "id": "c3d8d4ed-b673-4463-94c3-8757a4cf63d5",
+      "name": "Distribuir stock",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -256,
+        1840
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return {\n  airtable_record_id: $json.id,\n  airtable_item_id: ($json.producto || [])[0],\n  numero_orden: $json.numero_orden,\n  cliente: $json.cliente,\n  pais: $json.pais,\n  metodo_pago: $json.metodo_pago,\n  producto: ($json.producto_nombre || [])[0],\n  precio: ($json.producto_precio || [])[0],\n  stock_inicial: ($json.producto_stock || [])[0],\n  stock_final: $json.stock_final,\n  cantidad_pedida: $json.cantidad_pedida,\n  aprobada: $json.aprobada\n};"
+      },
+      "id": "08ec5a65-22ac-4304-b8f6-e7a73e448945",
+      "name": "Normalizar orden",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -32,
+        1840
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "j0000000-0000-4000-8000-stockcheck01",
+              "leftValue": "={{ $json.aprobada }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "645c02e9-74b3-436f-bb5a-f985a7ef58f0",
+      "name": "¿Hay stock?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        192,
+        1840
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "value": "appJiDrxfSISOyIXA",
+          "mode": "list",
+          "cachedResultName": "Untitled Base",
+          "cachedResultUrl": "https://airtable.com/appJiDrxfSISOyIXA"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblaBTR0gLVDf0vyo",
+          "mode": "list",
+          "cachedResultName": "Ordenes",
+          "cachedResultUrl": "https://airtable.com/appJiDrxfSISOyIXA/tblaBTR0gLVDf0vyo"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $json.airtable_record_id }}",
+            "rechazada": true
+          },
+          "matchingColumns": [
+            "id"
+          ]
+        },
+        "options": {}
+      },
+      "id": "bb31561d-a78a-494e-be44-9c29f1b5db5d",
+      "name": "Marcar rechazada",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        416,
+        1936
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "405NaW4KxWj4jfqA",
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const subtotal = $json.precio * $json.cantidad_pedida;\nreturn { ...$json, subtotal };"
+      },
+      "id": "c49f1c6a-2788-4419-8517-e76a6cf862e8",
+      "name": "Calcular subtotal",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        1744
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "c0000000-0000-4000-8000-000000000001",
+                    "leftValue": "={{ $json.pais }}",
+                    "rightValue": "AR",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "AR"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "c0000000-0000-4000-8000-000000000002",
+                    "leftValue": "={{ $json.pais }}",
+                    "rightValue": "BR",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "BR"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "c0000000-0000-4000-8000-000000000003",
+                    "leftValue": "={{ $json.pais }}",
+                    "rightValue": "US",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "US"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "c0000000-0000-4000-8000-000000000004",
+                    "leftValue": "={{ $json.pais }}",
+                    "rightValue": "ES",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ES"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "afae8c28-2cd9-4aa8-8555-9568f3f23887",
+      "name": "Switch por país",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        640,
+        1712
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s0000000-0000-4000-8000-00000000ar01",
+              "name": "impuesto_pct",
+              "value": 0.21,
+              "type": "number"
+            },
+            {
+              "id": "s0000000-0000-4000-8000-00000000ar02",
+              "name": "impuesto_monto",
+              "value": "={{ $json.subtotal * 0.21 }}",
+              "type": "number"
+            },
+            {
+              "id": "s0000000-0000-4000-8000-00000000ar03",
+              "name": "total_con_impuesto",
+              "value": "={{ $json.subtotal * 1.21 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "4f15bad6-5434-48d3-8997-e9ad6820d4a9",
+      "name": "Impuesto AR (21%)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        864,
+        1360
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s0000000-0000-4000-8000-00000000br01",
+              "name": "impuesto_pct",
+              "value": 0.17,
+              "type": "number"
+            },
+            {
+              "id": "s0000000-0000-4000-8000-00000000br02",
+              "name": "impuesto_monto",
+              "value": "={{ $json.subtotal * 0.17 }}",
+              "type": "number"
+            },
+            {
+              "id": "s0000000-0000-4000-8000-00000000br03",
+              "name": "total_con_impuesto",
+              "value": "={{ $json.subtotal * 1.17 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "f285bf61-0fac-4b3f-a520-4470eb3a9c58",
+      "name": "Impuesto BR (17%)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        864,
+        1552
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s0000000-0000-4000-8000-00000000us01",
+              "name": "impuesto_pct",
+              "value": 0.08,
+              "type": "number"
+            },
+            {
+              "id": "s0000000-0000-4000-8000-00000000us02",
+              "name": "impuesto_monto",
+              "value": "={{ $json.subtotal * 0.08 }}",
+              "type": "number"
+            },
+            {
+              "id": "s0000000-0000-4000-8000-00000000us03",
+              "name": "total_con_impuesto",
+              "value": "={{ $json.subtotal * 1.08 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "8a67167e-b275-4fbb-bca0-e0e1bb77c959",
+      "name": "Impuesto US (8%)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        864,
+        1744
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s0000000-0000-4000-8000-00000000es01",
+              "name": "impuesto_pct",
+              "value": 0.1,
+              "type": "number"
+            },
+            {
+              "id": "s0000000-0000-4000-8000-00000000es02",
+              "name": "impuesto_monto",
+              "value": "={{ $json.subtotal * 0.10 }}",
+              "type": "number"
+            },
+            {
+              "id": "s0000000-0000-4000-8000-00000000es03",
+              "name": "total_con_impuesto",
+              "value": "={{ $json.subtotal * 1.10 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "4270e142-9567-4386-b67a-82d657aea9bd",
+      "name": "Impuesto ES (10%)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        864,
+        1936
+      ]
+    },
+    {
+      "parameters": {
+        "numberInputs": 4
+      },
+      "id": "bd454bf1-af07-4b27-8aa1-01448b6e9b4c",
+      "name": "Recombinar impuestos",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1088,
+        1616
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "i0000000-0000-4000-8000-000000000001",
+              "leftValue": "={{ $json.total_con_impuesto }}",
+              "rightValue": 100,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "05d32430-ff07-40d4-a092-20ab46ac480a",
+      "name": "Total > 100?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1312,
+        1648
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s0000000-0000-4000-8000-0000000fg001",
+              "name": "envio_gratis",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "s0000000-0000-4000-8000-0000000fg002",
+              "name": "shipping",
+              "value": 0,
+              "type": "number"
+            },
+            {
+              "id": "s0000000-0000-4000-8000-0000000fg003",
+              "name": "total_final",
+              "value": "={{ $json.total_con_impuesto }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "37697193-d736-414c-98a6-ad0bc88bae6c",
+      "name": "Envío gratis",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1536,
+        1648
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s0000000-0000-4000-8000-0000000ce001",
+              "name": "envio_gratis",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "s0000000-0000-4000-8000-0000000ce002",
+              "name": "shipping",
+              "value": 15,
+              "type": "number"
+            },
+            {
+              "id": "s0000000-0000-4000-8000-0000000ce003",
+              "name": "total_final",
+              "value": "={{ $json.total_con_impuesto + 15 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "69dcac32-538a-416e-ba7c-26f667440f9b",
+      "name": "Cobrar envío",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1536,
+        1840
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "cb639926-b1d4-4ff7-8b6e-107856811a29",
+      "name": "Recombinar envío",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1760,
+        1648
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return {\n  airtable_record_id: $json.airtable_record_id,\n  airtable_item_id: $json.airtable_item_id,\n  stock_final: $json.stock_final,\n  cantidad_pedida: $json.cantidad_pedida,\n  factura: {\n    numero: $json.numero_orden,\n    cliente: $json.cliente,\n    pais: $json.pais,\n    metodo_pago: $json.metodo_pago,\n    producto: $json.producto,\n    precio: $json.precio,\n    cantidad_pedida: $json.cantidad_pedida,\n    subtotal: Number($json.subtotal.toFixed(2)),\n    impuesto_pct: $json.impuesto_pct,\n    impuesto_monto: Number($json.impuesto_monto.toFixed(2)),\n    total_con_impuesto: Number($json.total_con_impuesto.toFixed(2)),\n    shipping: $json.shipping,\n    envio_gratis: $json.envio_gratis,\n    total_final: Number($json.total_final.toFixed(2))\n  }\n};"
+      },
+      "id": "1e67b1f5-3249-4ba9-b4d2-570df38c9d43",
+      "name": "Armar factura",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        1648
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "value": "appJiDrxfSISOyIXA",
+          "mode": "list",
+          "cachedResultName": "Untitled Base",
+          "cachedResultUrl": "https://airtable.com/appJiDrxfSISOyIXA"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblaBTR0gLVDf0vyo",
+          "mode": "list",
+          "cachedResultName": "Ordenes",
+          "cachedResultUrl": "https://airtable.com/appJiDrxfSISOyIXA/tblaBTR0gLVDf0vyo"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $json.airtable_record_id }}",
+            "facturada": true,
+            "total_con_impuesto": "={{ $json.factura.total_con_impuesto }}",
+            "total_final": "={{ $json.factura.total_final }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "numero_orden",
+              "displayName": "numero_orden",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "cliente",
+              "displayName": "cliente",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "pais",
+              "displayName": "pais",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "AR",
+                  "value": "AR"
+                },
+                {
+                  "name": "BR",
+                  "value": "BR"
+                },
+                {
+                  "name": "US",
+                  "value": "US"
+                },
+                {
+                  "name": "ES",
+                  "value": "ES"
+                },
+                {
+                  "name": "pais",
+                  "value": "pais"
+                }
+              ],
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "metodo_pago",
+              "displayName": "metodo_pago",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "tarjeta",
+                  "value": "tarjeta"
+                },
+                {
+                  "name": "transferencia",
+                  "value": "transferencia"
+                },
+                {
+                  "name": "paypal",
+                  "value": "paypal"
+                },
+                {
+                  "name": "efectivo",
+                  "value": "efectivo"
+                },
+                {
+                  "name": "metodo_pago",
+                  "value": "metodo_pago"
+                }
+              ],
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "producto",
+              "displayName": "producto",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "cantidad_pedida",
+              "displayName": "cantidad_pedida",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "producto_nombre",
+              "displayName": "producto_nombre",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": true
+            },
+            {
+              "id": "producto_precio",
+              "displayName": "producto_precio",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": true
+            },
+            {
+              "id": "producto_stock",
+              "displayName": "producto_stock",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": true
+            },
+            {
+              "id": "facturada",
+              "displayName": "facturada",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "rechazada",
+              "displayName": "rechazada",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "total_con_impuesto",
+              "displayName": "total_con_impuesto",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "total_final",
+              "displayName": "total_final",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "a99b7504-e040-43e6-ba1d-26524cefa16f",
+      "name": "Marcar facturada",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        2240,
+        1648
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "405NaW4KxWj4jfqA",
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "value": "appJiDrxfSISOyIXA",
+          "mode": "list",
+          "cachedResultName": "Untitled Base",
+          "cachedResultUrl": "https://airtable.com/appJiDrxfSISOyIXA"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbltVbPHdSQyNmcHY",
+          "mode": "list",
+          "cachedResultName": "Items",
+          "cachedResultUrl": "https://airtable.com/appJiDrxfSISOyIXA/tbltVbPHdSQyNmcHY"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $json.airtable_item_id }}",
+            "cantidad": "={{ $json.stock_final }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true
+            },
+            {
+              "id": "id_item",
+              "displayName": "id_item",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "producto",
+              "displayName": "producto",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "precio",
+              "displayName": "precio",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "cantidad",
+              "displayName": "cantidad",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Ordenes",
+              "displayName": "Ordenes",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "Ordenes 2",
+              "displayName": "Ordenes 2",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "a2d01604-821d-4d81-a261-f6e1c3b24bac",
+      "name": "Descontar stock",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        2240,
+        1456
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "405NaW4KxWj4jfqA",
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "ordenes_procesadas",
+        "options": {}
+      },
+      "id": "fc70b605-73f3-4deb-8a3a-127b09973727",
+      "name": "Juntar órdenes",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        2240,
+        1840
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json.ordenes_procesadas;\nconst total_facturado = data.reduce((s, o) => s + o.factura.total_final, 0);\nconst ordenes_por_pais = data.reduce((acc, o) => { acc[o.factura.pais] = (acc[o.factura.pais] || 0) + 1; return acc; }, {});\nconst ticket_promedio = total_facturado / data.length;\nconst envios_gratis = data.filter(o => o.factura.envio_gratis).length;\nreturn [{ json: {\n  cantidad_ordenes: data.length,\n  total_facturado: Number(total_facturado.toFixed(2)),\n  ticket_promedio: Number(ticket_promedio.toFixed(2)),\n  ordenes_por_pais,\n  envios_gratis,\n  envios_pagos: data.length - envios_gratis\n} }];"
+      },
+      "id": "43dc833a-49d7-4afb-a2cc-3cb497788101",
+      "name": "Métricas finales",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        1840
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Cargar órdenes pendientes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cargar órdenes pendientes": {
+      "main": [
+        [
+          {
+            "node": "Distribuir stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Distribuir stock": {
+      "main": [
+        [
+          {
+            "node": "Normalizar orden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar orden": {
+      "main": [
+        [
+          {
+            "node": "¿Hay stock?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay stock?": {
+      "main": [
+        [
+          {
+            "node": "Calcular subtotal",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Marcar rechazada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular subtotal": {
+      "main": [
+        [
+          {
+            "node": "Switch por país",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch por país": {
+      "main": [
+        [
+          {
+            "node": "Impuesto AR (21%)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Impuesto BR (17%)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Impuesto US (8%)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Impuesto ES (10%)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Impuesto AR (21%)": {
+      "main": [
+        [
+          {
+            "node": "Recombinar impuestos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Impuesto BR (17%)": {
+      "main": [
+        [
+          {
+            "node": "Recombinar impuestos",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Impuesto US (8%)": {
+      "main": [
+        [
+          {
+            "node": "Recombinar impuestos",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Impuesto ES (10%)": {
+      "main": [
+        [
+          {
+            "node": "Recombinar impuestos",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Recombinar impuestos": {
+      "main": [
+        [
+          {
+            "node": "Total > 100?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Total > 100?": {
+      "main": [
+        [
+          {
+            "node": "Envío gratis",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cobrar envío",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envío gratis": {
+      "main": [
+        [
+          {
+            "node": "Recombinar envío",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cobrar envío": {
+      "main": [
+        [
+          {
+            "node": "Recombinar envío",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Recombinar envío": {
+      "main": [
+        [
+          {
+            "node": "Armar factura",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar factura": {
+      "main": [
+        [
+          {
+            "node": "Marcar facturada",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Juntar órdenes",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Descontar stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Juntar órdenes": {
+      "main": [
+        [
+          {
+            "node": "Métricas finales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "9a1d9f08-c525-4c6f-b57d-1518a73a9db4",
+  "meta": {
+    "instanceId": "3f2bdd9f327e34ce7edd73faba981a5d13bde2a26239a86df2e3f87913bda8ab"
+  },
+  "id": "KgCCuAwCcFED0ehh",
+  "tags": []
+}

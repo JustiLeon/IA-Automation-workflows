@@ -1,0 +1,303 @@
+{
+  "name": "Analizador de órdenes con IA",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appJiDrxfSISOyIXA",
+          "mode": "list",
+          "cachedResultName": "Untitled Base",
+          "cachedResultUrl": "https://airtable.com/appJiDrxfSISOyIXA"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblaBTR0gLVDf0vyo",
+          "mode": "list",
+          "cachedResultName": "Ordenes",
+          "cachedResultUrl": "https://airtable.com/appJiDrxfSISOyIXA/tblaBTR0gLVDf0vyo"
+        },
+        "filterByFormula": "{facturada} = TRUE()",
+        "options": {}
+      },
+      "id": "d918d54e-ba30-4558-afa0-b3dd3dddce54",
+      "name": "Cargar órdenes facturadas",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        1824,
+        112
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "405NaW4KxWj4jfqA",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return {\n  numero_orden: $json.numero_orden,\n  cliente: $json.cliente,\n  pais: $json.pais,\n  metodo_pago: $json.metodo_pago,\n  producto: ($json.producto_nombre || [])[0] || null,\n  cantidad: $json.cantidad_pedida,\n  total_con_impuesto: $json.total_con_impuesto,\n  total_final: $json.total_final\n};"
+      },
+      "id": "e2a5b98c-c53d-4305-be2e-9911edd09808",
+      "name": "Normalizar datos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2048,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "ordenes",
+        "options": {}
+      },
+      "id": "86a9b348-37ef-424a-921e-c2504693b4cb",
+      "name": "Juntar órdenes",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        2272,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ordenes = $input.first().json.ordenes || [];\n\nif (ordenes.length === 0) {\n  return [{ json: { vacio: true, mensaje: 'No hay órdenes facturadas para analizar.' } }];\n}\n\nconst total_facturado = ordenes.reduce((s, o) => s + (o.total_final || 0), 0);\nconst ticket_promedio = total_facturado / ordenes.length;\n\nconst countBy = (arr, key) => arr.reduce((acc, o) => {\n  const k = o[key] || 'desconocido';\n  acc[k] = (acc[k] || 0) + 1;\n  return acc;\n}, {});\n\nconst sumBy = (arr, key, valKey) => arr.reduce((acc, o) => {\n  const k = o[key] || 'desconocido';\n  acc[k] = (acc[k] || 0) + (o[valKey] || 0);\n  return acc;\n}, {});\n\nconst ordenes_por_pais = countBy(ordenes, 'pais');\nconst facturado_por_pais = sumBy(ordenes, 'pais', 'total_final');\nconst ordenes_por_metodo_pago = countBy(ordenes, 'metodo_pago');\nconst facturado_por_metodo_pago = sumBy(ordenes, 'metodo_pago', 'total_final');\n\nconst productos_top = Object.entries(\n  ordenes.reduce((acc, o) => {\n    const p = o.producto || 'desconocido';\n    acc[p] = (acc[p] || 0) + (o.cantidad || 0);\n    return acc;\n  }, {})\n).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([nombre, cantidad]) => ({ nombre, cantidad }));\n\nreturn [{\n  json: {\n    vacio: false,\n    metricas: {\n      cantidad_ordenes: ordenes.length,\n      total_facturado: Number(total_facturado.toFixed(2)),\n      ticket_promedio: Number(ticket_promedio.toFixed(2)),\n      ordenes_por_pais,\n      facturado_por_pais,\n      ordenes_por_metodo_pago,\n      facturado_por_metodo_pago,\n      productos_top\n    },\n    ordenes\n  }\n}];"
+      },
+      "id": "d95e3281-11cf-444c-88b7-f604cf44ecdc",
+      "name": "Calcular métricas base",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2496,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "p0000000-0000-4000-8000-000000000001",
+              "name": "prompt",
+              "value": "=Sos un analista de negocio senior. Analizá las órdenes de venta a continuación y generá un informe ejecutivo en Markdown.\n\nEl informe DEBE tener exactamente estas 4 secciones, en este orden, con encabezados H2:\n\n## 1. Resumen ejecutivo\nSíntesis general de 3-5 bullets: totales, países top, productos más vendidos, ticket promedio.\n\n## 2. Insights y tendencias\nPatrones detectados en los datos: qué países compran más (en órdenes y en facturación), qué métodos de pago dominan, concentración de ventas, comportamiento de compra.\n\n## 3. Recomendaciones de negocio\n3-5 sugerencias accionables: dónde enfocar marketing, ajustes de política de envío, oportunidades de venta cruzada, expansión geográfica.\n\n## 4. Anomalías o riesgos\nDetección de órdenes raras, países con baja conversión, dependencia de un solo producto o cliente, problemas potenciales de concentración.\n\nUsá los números reales de las métricas pre-calculadas. NO inventes números ni sumes vos: las métricas ya están calculadas abajo.\n\n=== MÉTRICAS PRE-CALCULADAS ===\n{{ JSON.stringify($json.metricas, null, 2) }}\n\n=== DETALLE DE ÓRDENES ===\n{{ JSON.stringify($json.ordenes, null, 2) }}\n\nDevolvé SOLO el informe en Markdown, sin texto introductorio ni cierre adicional.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "bce8a739-139c-4155-adf4-359c49cb1b76",
+      "name": "Construir prompt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2720,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "={{ $json.prompt }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bc4fc379-e51d-4de9-9574-082e1d1af8e4",
+      "name": "Analizar con Gemini",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        2944,
+        112
+      ],
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "v6lApk472Ii4kmn7",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const respuesta = $input.first().json;\nconst contenido = respuesta.content?.parts?.[0]?.text\n  || respuesta.text\n  || respuesta.output\n  || respuesta.response\n  || JSON.stringify(respuesta);\n\nconst metricas = $('Calcular métricas base').first().json.metricas;\nconst ahora = new Date();\nconst stamp = ahora.toISOString().replace(/[:.]/g, '-').slice(0, 19);\nconst fechaLegible = ahora.toISOString().slice(0, 10);\n\nconst header = `# Informe de análisis de órdenes\\n\\n**Fecha:** ${fechaLegible}  \\n**Órdenes analizadas:** ${metricas.cantidad_ordenes}  \\n**Total facturado:** $${metricas.total_facturado}  \\n**Ticket promedio:** $${metricas.ticket_promedio}\\n\\n---\\n\\n`;\n\nconst informe = header + contenido;\nconst fileName = `informe-${stamp}.md`;\nconst subject = `Informe de órdenes - ${fechaLegible} (${metricas.cantidad_ordenes} órdenes)`;\n\nconst binaryData = await this.helpers.prepareBinaryData(\n  Buffer.from(informe, 'utf-8'),\n  fileName,\n  'text/markdown'\n);\n\nreturn [{\n  json: { fileName, subject, informe, bytes: informe.length },\n  binary: { data: binaryData }\n}];"
+      },
+      "id": "3c85975d-3b17-44c0-a032-b177ad67d91d",
+      "name": "Armar informe Markdown",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3296,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "juusleon@gmail.com",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.informe }}",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {}
+            ]
+          }
+        }
+      },
+      "id": "8ecea46e-1cb4-4c65-a65e-363e5bfe53ab",
+      "name": "Enviar informe por mail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3520,
+        112
+      ],
+      "webhookId": "73d6bcd3-0541-4083-8b9b-c1c3c83200c9",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "zMQmVVq7s7yGcLpR",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {}
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        1584,
+        112
+      ],
+      "id": "093c8247-81f3-439c-ba98-a23ef7b926c5",
+      "name": "Schedule Trigger"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Cargar órdenes facturadas": {
+      "main": [
+        [
+          {
+            "node": "Normalizar datos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar datos": {
+      "main": [
+        [
+          {
+            "node": "Juntar órdenes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Juntar órdenes": {
+      "main": [
+        [
+          {
+            "node": "Calcular métricas base",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular métricas base": {
+      "main": [
+        [
+          {
+            "node": "Construir prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Construir prompt": {
+      "main": [
+        [
+          {
+            "node": "Analizar con Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analizar con Gemini": {
+      "main": [
+        [
+          {
+            "node": "Armar informe Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar informe Markdown": {
+      "main": [
+        [
+          {
+            "node": "Enviar informe por mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Cargar órdenes facturadas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "404fadd4-b928-45d9-b3fb-e5c533d76ebb",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3f2bdd9f327e34ce7edd73faba981a5d13bde2a26239a86df2e3f87913bda8ab"
+  },
+  "id": "HUFm4z6e41MgA71d",
+  "tags": []
+}

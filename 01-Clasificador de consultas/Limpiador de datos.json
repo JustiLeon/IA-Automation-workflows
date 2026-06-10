@@ -1,0 +1,379 @@
+{
+  "name": "Limpiador de datos",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "90a6b1ec-4560-4d7b-b618-46929b161d0a",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  let datos = item.json.fields; \n\n  let nombre = datos.nombre || '';\n  let email = datos.Email || datos.email || ''; \n  let telefono = datos.telefono || '';\n  \n  // Capturamos el tipo de consulta que viene de Airtable (si está vacío, va a 'general')\n  let tipo_consulta = datos.tipo_consulta || 'general';\n\n  // Limpieza de datos tradicionales\n  nombre = nombre.trim();\n  if (nombre.length > 0) {\n    nombre = nombre.charAt(0).toUpperCase() + nombre.slice(1).toLowerCase();\n  }\n  email = email.trim().toLowerCase();\n  telefono = telefono.replace(/[-\\s]/g, '');\n\n  return {\n    json: {\n      id: item.json.id, // Guardamos el ID para cuando queramos actualizar\n      nombre_limpio: nombre,\n      email_limpio: email,\n      telefono_limpio: telefono,\n      tipo_consulta: tipo_consulta.trim().toLowerCase() // Lo estandarizamos en minúsculas\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "7bd82c6f-d2d7-49fd-862b-e54c34758a91",
+      "name": "Normalizar datos"
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appdX5VR42Z1VktT7",
+          "mode": "list",
+          "cachedResultName": "Datos clientes",
+          "cachedResultUrl": "https://airtable.com/appdX5VR42Z1VktT7"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblsNJKsnXsFK6boV",
+          "mode": "list",
+          "cachedResultName": "Clientes",
+          "cachedResultUrl": "https://airtable.com/appdX5VR42Z1VktT7/tblsNJKsnXsFK6boV"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "87635d0b-95cb-42ec-9068-36740029740c",
+      "name": "Search records",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "405NaW4KxWj4jfqA",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "value": "appdX5VR42Z1VktT7",
+          "mode": "list",
+          "cachedResultName": "Datos clientes",
+          "cachedResultUrl": "https://airtable.com/appdX5VR42Z1VktT7"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblsNJKsnXsFK6boV",
+          "mode": "list",
+          "cachedResultName": "Clientes",
+          "cachedResultUrl": "https://airtable.com/appdX5VR42Z1VktT7/tblsNJKsnXsFK6boV"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "nombre_limpio": "={{ $json.nombre_limpio }}",
+            "email_limpio": "={{ $json.email_limpio }}",
+            "telefono_limpio": "={{ $json.telefono_limpio }}",
+            "id": "={{ $json.id }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "nombre",
+              "displayName": "nombre",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "telefono",
+              "displayName": "telefono",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "nombre_limpio",
+              "displayName": "nombre_limpio",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "email_limpio",
+              "displayName": "email_limpio",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "telefono_limpio",
+              "displayName": "telefono_limpio",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1024,
+        0
+      ],
+      "id": "d09711f6-e972-4bf5-89d5-41b1c683fc85",
+      "name": "Update record",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "405NaW4KxWj4jfqA",
+          "name": "Airtable Personal Access Token account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "614942ea-53eb-4256-9679-c885074a27b9",
+                    "leftValue": "={{ $json.tipo_consulta }}",
+                    "rightValue": "soporte_tecnico",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Soporte tecnico"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "7e3314d3-6d90-4718-8070-aaa34bd5f844",
+                    "leftValue": "={{ $json.tipo_consulta }}",
+                    "rightValue": "facturacion",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Facturacion"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "24075fbd-e09f-4eb3-879e-c7d2ffaf6163",
+                    "leftValue": "={{ $json.tipo_consulta }}",
+                    "rightValue": "comercial",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Comercial"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        640,
+        -16
+      ],
+      "id": "06405cdd-cc4a-4af0-8251-9421c6bcbbee",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "sendTo": "juusnivans@gmail.com",
+        "subject": "¡Atención! Consulta Técnica Urgente",
+        "message": "=\"Hola, el cliente {{ $json.nombre_limpio }} ha ingresado una consulta de soporte técnico. Su email de contacto es {{ $json.email_limpio }} and su teléfono es {{ $json.telefono_limpio }}.\"",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1024,
+        -160
+      ],
+      "id": "e87ea6b6-0e4e-4ae6-b14a-7076456a2a91",
+      "name": "Send a message",
+      "webhookId": "d1c995a4-7b56-496e-9a4d-50bf5066934b",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "zMQmVVq7s7yGcLpR",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Search records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search records": {
+      "main": [
+        [
+          {
+            "node": "Normalizar datos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar datos": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update record",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "6b0ba74e-c24b-4e22-bd06-5ae8031f07b7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3f2bdd9f327e34ce7edd73faba981a5d13bde2a26239a86df2e3f87913bda8ab"
+  },
+  "id": "F14hTu2hjpafsOue",
+  "tags": []
+}
